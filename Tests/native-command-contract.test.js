@@ -28,10 +28,17 @@ if (!native.includes('kSecMatchLimit as String: kSecMatchLimitOne')) throw new E
 if (!native.includes('com.vaultline.credentials.v2')) throw new Error('Existing Keychain service identifier changed unexpectedly.');
 if (!native.includes('let findings: [[String: Any]] = records.compactMap')) throw new Error('Security audit findings are missing.');
 if (!native.includes('"issues": issues')) throw new Error('Security audit issue metadata is missing.');
-if (!native.includes('"version": "1.2.1"')) throw new Error('Native helper version is not 1.2.1.');
-if (manifest.version !== '1.2.1') throw new Error('Extension version is not 1.2.1.');
-if (!buildScript.includes('<key>CFBundleShortVersionString</key><string>1.2.1</string>')) throw new Error('Desktop version is not 1.2.1.');
-if (!readme.includes('version-1.2.1-')) throw new Error('README version badge is not 1.2.1.');
+if (!native.includes('"version": "1.3.0"')) throw new Error('Native helper version is not 1.3.0.');
+if (manifest.version !== '1.3.0') throw new Error('Extension version is not 1.3.0.');
+if (!buildScript.includes('<key>CFBundleShortVersionString</key><string>1.3.0</string>')) throw new Error('Desktop version is not 1.3.0.');
+if (!readme.includes('version-1.3.0-')) throw new Error('README version badge is not 1.3.0.');
+for (const marker of ['passwordAuditIssues','commonPasswords','ascendingRun','descendingRun','repeatedRun','staleThreshold','"common": commonRecords.count','"patterned": patternedRecords.count','"stale": staleRecords.count']) {
+  if (!native.includes(marker)) throw new Error(`Security Center 2.0 check is missing: ${marker}`);
+}
+if (!js.includes('Common passwords') || !js.includes('Predictable sequences') || !js.includes('Not changed in 12+ months')) {
+  throw new Error('Security Center 2.0 metrics are missing from the UI.');
+}
+if (!native.includes('Password values are never included in findings.')) throw new Error('Security audit must not return password values.');
 if (!desktop.includes('private let desktopSessionLifetime: TimeInterval = 5 * 60') ||
     !desktop.includes('private var authenticationContext: LAContext?') ||
     !desktop.includes('self.authenticatedUntil = expiry') ||
