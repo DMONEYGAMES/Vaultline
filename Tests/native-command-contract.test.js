@@ -39,6 +39,15 @@ if (!js.includes('Common passwords') || !js.includes('Predictable sequences') ||
   throw new Error('Security Center 2.0 metrics are missing from the UI.');
 }
 if (!native.includes('Password values are never included in findings.')) throw new Error('Security audit must not return password values.');
+if (!native.includes('nowMilliseconds = Date().timeIntervalSince1970 * 1000') ||
+    !native.includes('staleThresholdMilliseconds')) {
+  throw new Error('Stale-password reminder must compare timestamps in milliseconds.');
+}
+if (!desktop.includes('private var commonCount:Int') ||
+    !desktop.includes('private var patternedCount:Int') ||
+    !desktop.includes('private var staleCount:Int')) {
+  throw new Error('Desktop Security Center metrics are incomplete.');
+}
 if (!desktop.includes('private let desktopSessionLifetime: TimeInterval = 5 * 60') ||
     !desktop.includes('private var authenticationContext: LAContext?') ||
     !desktop.includes('self.authenticatedUntil = expiry') ||
