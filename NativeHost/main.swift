@@ -8,8 +8,7 @@ private let activityServiceName = "com.vaultline.activity.v1"
 private let maxMessageSize: UInt32 = 1_048_576
 private let sessionLifetime: TimeInterval = 5 * 60
 
-// These checks run only inside the native helper. Password values are never
-// returned to the extension or included in Security Center findings.
+// Password inspection stays inside this process; audit results contain metadata only.
 private func passwordAuditIssues(_ password: String) -> [String] {
     var issues: [String] = []
     if password.count < 12 { issues.append("weak") }
