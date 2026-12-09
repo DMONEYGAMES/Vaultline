@@ -1,4 +1,4 @@
-# Vaultline 1.2.1 — Build & installation
+# Vaultline 1.3.0 — Build & installation
 
 ## Requirements
 
@@ -39,7 +39,7 @@ The native helper is launched by Chrome/Edge through Native Messaging when the e
 - The form-save helper runs on HTTP/HTTPS pages, but only saves when the user explicitly clicks its prompt.
 - The encrypted backup file requires a passphrase of at least 12 characters and is currently limited to a 600 KiB plaintext vault payload due to the Native Messaging message-size cap. Losing the passphrase means losing access to that backup.
 - Clipboard-read permission is used only to check whether the clipboard still contains the text Vaultline copied before clearing it on a timer.
-- TOTP-based second-factor unlock, cloud sync, and account sharing are not included in 1.2.1.
+- TOTP-based second-factor unlock, cloud sync, and account sharing are not included in 1.3.0.
 - Static checks are not a live macOS/browser test or independent security audit. Start with sample data and follow `RELEASE_TEST_PLAN.md`.
 
 ## Build fix note
