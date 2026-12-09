@@ -35,7 +35,7 @@ if (!readme.includes('version-1.3.0-')) throw new Error('README version badge is
 for (const marker of ['passwordAuditIssues','commonPasswords','ascendingRun','descendingRun','repeatedRun','staleThreshold','"common": commonRecords.count','"patterned": patternedRecords.count','"stale": staleRecords.count']) {
   if (!native.includes(marker)) throw new Error(`Security Center 2.0 check is missing: ${marker}`);
 }
-if (!js.includes('Common passwords') || !js.includes('Predictable sequences') || !js.includes('Not changed in 12+ months')) {
+if (!js.includes('Common passwords') || !js.includes('Predictable sequences') || !js.includes('Record not updated in 12+ months')) {
   throw new Error('Security Center 2.0 metrics are missing from the UI.');
 }
 if (!native.includes('Password values are never included in findings.')) throw new Error('Security audit must not return password values.');
