@@ -658,17 +658,17 @@ function closeToolsModal() {
 
 async function openSecurityCenter(){
   $('#tools-title').textContent='Security Center';$('#tools-content').replaceChildren();
-  const box=document.createElement('div');box.innerHTML='<p class="muted">Security Center 2.0 checks password length, common passwords, predictable sequences, reuse, password age, and insecure HTTP entries locally on this Mac. Password values never leave the native helper.</p><button class="button primary" id="run-audit">Run password health check</button><div id="audit-results" class="tools-results"></div><h3 class="generator-section-title">Entries to review</h3><div id="audit-findings" class="tools-results"></div><button class="button subtle" id="show-activity">View activity history</button>';
+  const box=document.createElement('div');box.innerHTML='<p class="muted">Security Center 2.0 checks password length, common passwords, predictable sequences, reuse, record age, and insecure HTTP entries locally on this Mac. Password values never leave the native helper.</p><button class="button primary" id="run-audit">Run password health check</button><div id="audit-results" class="tools-results"></div><h3 class="generator-section-title">Entries to review</h3><div id="audit-findings" class="tools-results"></div><button class="button subtle" id="show-activity">View activity history</button>';
   $('#tools-content').append(box);$('#tools-modal').hidden=false;
   box.querySelector('#run-audit').addEventListener('click',async()=>{
     const result=await desktopRequest('securityAudit'),node=box.querySelector('#audit-results');node.replaceChildren();
-    const rows=[['Total logins',result.total],['Short passwords (<12 characters)',result.weak],['Common passwords',result.common],['Predictable sequences',result.patterned],['Reused passwords',result.reused],['Not changed in 12+ months',result.stale],['HTTP websites',result.insecureSites],['Favorites',result.favorites]];
+    const rows=[['Total logins',result.total],['Short passwords (<12 characters)',result.weak],['Common passwords',result.common],['Predictable sequences',result.patterned],['Reused passwords',result.reused],['Record not updated in 12+ months',result.stale],['HTTP websites',result.insecureSites],['Favorites',result.favorites]];
     for(const [label,value] of rows){const row=document.createElement('div');row.className='detail-field';const a=document.createElement('strong');a.textContent=label;const b=document.createElement('b');b.textContent=String(value??0);row.append(a,b);node.append(row)}
     const findings=box.querySelector('#audit-findings');findings.replaceChildren();
     for(const finding of (result.findings||[])){
       const row=document.createElement('div');row.className='detail-field';const main=document.createElement('div');main.className='field-main';
       const title=document.createElement('strong');title.textContent=finding.title||'Saved login';const detail=document.createElement('small');
-      const labels=(finding.issues||[]).map(issue=>({weak:'Short password',common:'Common password',pattern:'Predictable sequence',reused:'Password reused',stale:'Not changed in 12+ months',http:'Unencrypted HTTP site'}[issue]||'Review needed'));
+      const labels=(finding.issues||[]).map(issue=>({weak:'Short password',common:'Common password',pattern:'Predictable sequence',reused:'Password reused',stale:'Record not updated in 12+ months',http:'Unencrypted HTTP site'}[issue]||'Review needed'));
       detail.textContent=[finding.website||'',...labels].filter(Boolean).join(' · ');main.append(title,detail);
       const review=document.createElement('button');review.type='button';review.className='inline-button';review.textContent='Review';
       review.addEventListener('click',()=>{$('#tools-modal').hidden=true;viewMode='logins';itemFilter='all';selectedId=finding.id;render()});
