@@ -711,11 +711,11 @@ while let message = readMessage() {
         let patternedRecords = records.filter { passwordAuditIssues($0.password).contains("pattern") }
         let grouped = Dictionary(grouping: records, by: { $0.password })
         let reusedGroups = grouped.values.filter { $0.count > 1 }
-        let reusedIDs = Set(reusedGroups.flatMap { $0.map { $0.id } })
         let insecureRecords = records.filter { URL(string: $0.website)?.scheme?.lowercased() == "http" && !["localhost", "127.0.0.1"].contains($0.host) }
-        let now = Date().timeIntervalSince1970
-        let staleThreshold: TimeInterval = 365 * 24 * 60 * 60
-        let staleRecords = records.filter { $0.updatedAt > 0 && now - $0.updatedAt >= staleThreshold }
+        // Login timestamps are stored in milliseconds since the Unix epoch.
+        let nowMilliseconds = Date().timeIntervalSince1970 * 1000
+        let staleThresholdMilliseconds: Double = 365 * 24 * 60 * 60 * 1000
+        let staleRecords = records.filter { $0.updatedAt > 0 && nowMilliseconds - $0.updatedAt >= staleThresholdMilliseconds }
         let staleIDs = Set(staleRecords.map { $0.id })
         let reusedIDs = Set(reusedGroups.flatMap { $0.map { $0.id } })
         let insecureIDs = Set(insecureRecords.map { $0.id })
