@@ -8,6 +8,40 @@ private let activityServiceName = "com.vaultline.activity.v1"
 private let maxMessageSize: UInt32 = 1_048_576
 private let sessionLifetime: TimeInterval = 5 * 60
 
+// These checks run only inside the native helper. Password values are never
+// returned to the extension or included in Security Center findings.
+private func passwordAuditIssues(_ password: String) -> [String] {
+    var issues: [String] = []
+    if password.count < 12 { issues.append("weak") }
+
+    let normalized = password.lowercased()
+    let commonPasswords: Set<String> = [
+        "password", "password1", "password123", "123456", "123456789",
+        "qwerty", "qwerty123", "letmein", "welcome", "admin",
+        "iloveyou", "abc123", "monkey", "dragon"
+    ]
+    if commonPasswords.contains(normalized) { issues.append("common") }
+
+    let values = Array(normalized.unicodeScalars.map { Int($0.value) })
+    if values.count >= 6 {
+        var ascendingRun = 1
+        var descendingRun = 1
+        var repeatedRun = 1
+        var hasPredictableRun = false
+        for index in 1..<values.count {
+            ascendingRun = values[index] == values[index - 1] + 1 ? ascendingRun + 1 : 1
+            descendingRun = values[index] == values[index - 1] - 1 ? descendingRun + 1 : 1
+            repeatedRun = values[index] == values[index - 1] ? repeatedRun + 1 : 1
+            if max(ascendingRun, descendingRun, repeatedRun) >= 6 {
+                hasPredictableRun = true
+                break
+            }
+        }
+        if hasPredictableRun { issues.append("pattern") }
+    }
+    return issues
+}
+
 struct LegacyLoginRecord: Codable {
     var id: String
     var title: String
@@ -495,7 +529,7 @@ while let message = readMessage() {
     }
 
     if command == "ping" {
-        reply(["ok": true, "version": "1.2.1", "store": "macOS-Keychain"])
+        reply(["ok": true, "version": "1.3.0", "store": "macOS-Keychain"])
         continue
     }
     if command == "lock" {
@@ -672,24 +706,31 @@ while let message = readMessage() {
     case "securityAudit":
         let (records, status) = keychainList()
         guard status == errSecSuccess else { reply(["ok": false, "error": "keychain-list-failed", "status": Int(status)]); continue }
-        let weakRecords = records.filter { $0.password.count < 12 }
+        let weakRecords = records.filter { passwordAuditIssues($0.password).contains("weak") }
+        let commonRecords = records.filter { passwordAuditIssues($0.password).contains("common") }
+        let patternedRecords = records.filter { passwordAuditIssues($0.password).contains("pattern") }
         let grouped = Dictionary(grouping: records, by: { $0.password })
         let reusedGroups = grouped.values.filter { $0.count > 1 }
         let reusedIDs = Set(reusedGroups.flatMap { $0.map { $0.id } })
         let insecureRecords = records.filter { URL(string: $0.website)?.scheme?.lowercased() == "http" && !["localhost", "127.0.0.1"].contains($0.host) }
-        let weakIDs = Set(weakRecords.map { $0.id })
+        let now = Date().timeIntervalSince1970
+        let staleThreshold: TimeInterval = 365 * 24 * 60 * 60
+        let staleRecords = records.filter { $0.updatedAt > 0 && now - $0.updatedAt >= staleThreshold }
+        let staleIDs = Set(staleRecords.map { $0.id })
+        let reusedIDs = Set(reusedGroups.flatMap { $0.map { $0.id } })
         let insecureIDs = Set(insecureRecords.map { $0.id })
         let findings: [[String: Any]] = records.compactMap { record in
-            var issues: [String] = []
-            if weakIDs.contains(record.id) { issues.append("weak") }
+            var issues = passwordAuditIssues(record.password)
             if reusedIDs.contains(record.id) { issues.append("reused") }
             if insecureIDs.contains(record.id) { issues.append("http") }
+            if staleIDs.contains(record.id) { issues.append("stale") }
             guard !issues.isEmpty else { return nil }
             // Return metadata only. Password values are never included in findings.
             return ["id": record.id, "title": record.title, "website": record.website, "issues": issues]
         }
         let reused = reusedGroups.reduce(0) { $0 + $1.count }
-        reply(["ok": true, "total": records.count, "weak": weakRecords.count, "reused": reused,
+        reply(["ok": true, "total": records.count, "weak": weakRecords.count, "common": commonRecords.count,
+               "patterned": patternedRecords.count, "stale": staleRecords.count, "reused": reused,
                "insecureSites": insecureRecords.count, "favorites": records.filter { $0.favorite }.count,
                "findings": findings])
 
