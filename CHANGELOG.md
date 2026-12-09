@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 — Security Center 2.0
+
+- Adds local checks for a small list of common passwords and obvious ascending, descending, or repeated-character sequences.
+- Flags login records not updated in 12+ months as an informational review reminder.
+- Keeps password inspection inside the native helper; findings return record metadata and issue labels only, never password values.
+- Expands Security Center metrics and explains the limits of heuristic checks. No breach database, network lookup, or telemetry is added.
+- Updates desktop, native helper, extension, documentation, and regression checks to 1.3.0.
+
+
 ## 1.2.1 — Security session and authentication usability
 
 - Reuses a successful macOS LocalAuthentication context for up to five minutes across desktop reveal/copy actions, avoiding a separate password prompt for every saved item.
