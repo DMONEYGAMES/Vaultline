@@ -1,10 +1,10 @@
-# Vaultline 1.2.1 release test plan
+# Vaultline 1.3.0 release test plan
 
 Use synthetic/test credentials only. Do not use real payment card details or important passwords during pre-release testing.
 
 ## Build and install
 
-- [ ] Desktop app, native helper ping, extension manifest, and UI version labels report 1.2.1.
+- [ ] Desktop app, native helper ping, extension manifest, and UI version labels report 1.3.0.
 - [ ] `node Tests/password-generator.test.js` passes.
 
 - [ ] `Scripts/verify-static.sh` passes.
@@ -49,7 +49,7 @@ Use synthetic/test credentials only. Do not use real payment card details or imp
 - [ ] Create an encrypted `.vaultline` backup with a strong unique passphrase.
 - [ ] Restore the backup into a clean test vault and compare record counts and content.
 - [ ] Wrong backup passphrase is rejected; damaged backup is rejected.
-- [ ] Security Center weak/reused/HTTP counts match test data and each affected entry shows its finding reason.
+- [ ] Security Center short/common/patterned/reused/stale/HTTP counts match synthetic test data and each affected entry shows its finding reason.
 - [ ] Security Center findings contain no password or card-number values; selecting Review opens the associated login.
 - [ ] UI clearly states no breach lookup is done.
 - [ ] Activity history records expected operations without storing secret values.
