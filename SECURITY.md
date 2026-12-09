@@ -1,6 +1,6 @@
 # Security policy
 
-Vaultline 1.2.1 is an early open-source release. It has not received an independent security audit and should be tested with disposable credentials until a qualified reviewer has inspected the implementation. It has not received an independent security audit and should be tested with disposable credentials until a qualified reviewer has inspected the implementation.
+Vaultline 1.3.0 is an early open-source release. It has not received an independent security audit and should be tested with disposable credentials until a qualified reviewer has inspected the implementation.
 
 ## Reporting a vulnerability
 
@@ -14,6 +14,7 @@ Please do not publish passwords, card data, Keychain exports, backup files, toke
 - Card autofill is limited to HTTPS and supported fields; CVV/CVC and PIN are never stored or filled.
 - The optional save-password prompt content script runs on HTTP/HTTPS pages because it detects populated login forms. It only sends a detected record after the user explicitly clicks the save prompt.
 - Encrypted backup uses AES-GCM with a passphrase-derived key. Losing the backup passphrase makes the backup unrecoverable.
+- Security Center 2.0 checks password length, a small local common-password list, obvious sequential/repeated-character patterns, reuse, age (12+ months since record update), and insecure HTTP websites. These are local heuristics, not a full password-strength model or breach check. Password values are not returned in audit findings.
 - Clipboard clearing is best-effort; it only clears the clipboard if the value still matches what Vaultline copied.
 
 ## Safe testing
