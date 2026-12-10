@@ -5,6 +5,7 @@ const root = path.resolve(__dirname, '..');
 const native = fs.readFileSync(path.join(root, 'NativeHost/main.swift'), 'utf8');
 const background = fs.readFileSync(path.join(root, 'Extension/background.js'), 'utf8');
 const desktop = fs.readFileSync(path.join(root, 'App/Sources/Vaultline/main.swift'), 'utf8');
+const js = fs.readFileSync(path.join(root, 'Extension/manager.js'), 'utf8');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'Extension/manifest.json'), 'utf8'));
 const buildScript = fs.readFileSync(path.join(root, 'Scripts/build-macos.sh'), 'utf8');
 const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
