@@ -4,6 +4,7 @@ import Security
 import AppKit
 
 private let serviceName = "com.vaultline.credentials.v2"
+private let desktopSessionLifetime: TimeInterval = 5 * 60
 
 struct LoginRecord: Codable, Identifiable, Equatable {
     var id: String
@@ -61,8 +62,17 @@ struct VaultActivity: Codable, Identifiable { var id: String; var date: Double; 
     @Published var activities: [VaultActivity] = []
     @Published var status = "Your vault is stored in this Mac's Keychain."
     @Published var unlocked = false
+    private var authenticationContext: LAContext?
+    private var authenticatedUntil = Date.distantPast
 
     func authenticate(reason: String, completion: @escaping (Bool) -> Void) {
+        if Date() < authenticatedUntil, authenticationContext != nil {
+            completion(true)
+            return
+        }
+        authenticationContext?.invalidate()
+        authenticationContext = nil
+        authenticatedUntil = .distantPast
         let context = LAContext()
         context.localizedCancelTitle = "Cancel"
         var error: NSError?
@@ -72,7 +82,20 @@ struct VaultActivity: Codable, Identifiable { var id: String; var date: Double; 
         }
         context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, authError in
             DispatchQueue.main.async {
-                if !success { self.status = authError?.localizedDescription ?? "Authentication cancelled." }
+                if success {
+                    self.authenticationContext = context
+                    let expiry = Date().addingTimeInterval(desktopSessionLifetime)
+                    self.authenticatedUntil = expiry
+                    DispatchQueue.main.asyncAfter(deadline: .now() + desktopSessionLifetime) {
+                        guard self.authenticatedUntil == expiry else { return }
+                        self.lock()
+                    }
+                } else {
+                    context.invalidate()
+                    self.authenticationContext = nil
+                    self.authenticatedUntil = .distantPast
+                    self.status = authError?.localizedDescription ?? "Authentication cancelled."
+                }
                 completion(success)
             }
         }
@@ -227,6 +250,9 @@ struct VaultActivity: Codable, Identifiable { var id: String; var date: Double; 
         if code != errSecSuccess && code != errSecItemNotFound { status = "Delete failed (\(code))." }
     }
     func lock() {
+        authenticationContext?.invalidate()
+        authenticationContext = nil
+        authenticatedUntil = .distantPast
         logins = []; cards = []; notes = []; identities = []; unlocked = false
         status = "Vault locked. Unlock again to manage your data."
     }
@@ -382,7 +408,7 @@ struct ContentView: View {
                     .foregroundStyle(VaultlinePalette.muted)
             }
             Spacer(minLength: 4)
-            Text("1.2.0")
+            Text("1.3.0")
                 .font(.system(size: 10, weight: .bold, design: .rounded))
                 .foregroundStyle(VaultlinePalette.muted)
                 .padding(.horizontal, 8)
@@ -980,8 +1006,15 @@ struct DashboardView:View{let logins:[LoginRecord];let cards:[CardRecord];let no
     private func metric(_ title:String,_ count:Int,_ icon:String)->some View{VStack(alignment:.leading,spacing:8){Image(systemName:icon).foregroundStyle(VaultlinePalette.accent);Text(String(count)).font(.system(size:28,weight:.bold,design:.rounded));Text(title).font(.caption).foregroundStyle(VaultlinePalette.muted)}.frame(maxWidth:.infinity,alignment:.leading).padding(16).background(VaultlinePalette.panel,in:RoundedRectangle(cornerRadius:14)).overlay(RoundedRectangle(cornerRadius:14).stroke(VaultlinePalette.border,lineWidth:1))}
 }
 struct SecurityCenterView:View{let logins:[LoginRecord]
-    private var weakCount:Int{logins.filter{$0.password.count<12}.count};private var reusedCount:Int{Dictionary(grouping:logins,by:{$0.password}).values.filter{$0.count>1}.reduce(0){$0+$1.count}};private var insecureCount:Int{logins.filter{URL(string:$0.website)?.scheme?.lowercased()=="http" && !["localhost","127.0.0.1"].contains($0.host)}.count}
-    var body:some View{VStack(alignment:.leading,spacing:18){Text("Local password health").font(.title2.bold());Text("These checks run on this Mac. They do not contact a breach database.").foregroundStyle(VaultlinePalette.muted);HStack{health("Weak / short passwords",weakCount,"exclamationmark.shield");health("Reused passwords",reusedCount,"arrow.triangle.2.circlepath");health("HTTP websites",insecureCount,"lock.slash")};Text("Recommendations").font(.headline);Text("Use unique passwords of at least 12 characters. Keep your Mac updated, lock the vault when away, and maintain an encrypted backup.").foregroundStyle(VaultlinePalette.muted);Spacer()}.padding(28).frame(maxWidth:760,alignment:.leading).frame(maxWidth:.infinity,alignment:.center)}
+    private let commonPasswords:Set<String>=["password","password1","password123","123456","123456789","qwerty","qwerty123","letmein","welcome","admin","iloveyou","abc123","monkey","dragon"]
+    private var weakCount:Int{logins.filter{$0.password.count<12}.count}
+    private var commonCount:Int{logins.filter{commonPasswords.contains($0.password.lowercased())}.count}
+    private var patternedCount:Int{logins.filter{hasPredictablePattern($0.password)}.count}
+    private var reusedCount:Int{Dictionary(grouping:logins,by:{$0.password}).values.filter{$0.count>1}.reduce(0){$0+$1.count}}
+    private var staleCount:Int{let now=Date().timeIntervalSince1970*1000;return logins.filter{$0.updatedAt>0 && now-$0.updatedAt>=365*24*60*60*1000}.count}
+    private var insecureCount:Int{logins.filter{URL(string:$0.website)?.scheme?.lowercased()=="http" && !["localhost","127.0.0.1"].contains($0.host)}.count}
+    private func hasPredictablePattern(_ password:String)->Bool{let values=Array(password.lowercased().unicodeScalars.map{Int($0.value)});guard values.count>=6 else{return false};var ascending=1;var descending=1;var repeated=1;for index in 1..<values.count{ascending=values[index]==values[index-1]+1 ? ascending+1:1;descending=values[index]==values[index-1]-1 ? descending+1:1;repeated=values[index]==values[index-1] ? repeated+1:1;if max(ascending,descending,repeated)>=6{return true}};return false}
+    var body:some View{VStack(alignment:.leading,spacing:18){Text("Local password health").font(.title2.bold());Text("These checks run locally on this Mac. Common-password and sequence checks are simple heuristics; password age is an informational reminder. No breach database is queried.").foregroundStyle(VaultlinePalette.muted);VStack(spacing:12){HStack{health("Short passwords",weakCount,"exclamationmark.shield");health("Common passwords",commonCount,"text.badge.xmark");health("Predictable patterns",patternedCount,"arrow.left.arrow.right")};HStack{health("Reused passwords",reusedCount,"arrow.triangle.2.circlepath");health("Record not updated in 12+ months",staleCount,"calendar");health("HTTP websites",insecureCount,"lock.slash")}};Text("Recommendations").font(.headline);Text("Use unique passwords generated locally, avoid common words and predictable sequences, update passwords after suspected exposure, keep your Mac updated, lock the vault when away, and maintain an encrypted backup.").foregroundStyle(VaultlinePalette.muted);Spacer()}.padding(28).frame(maxWidth:760,alignment:.leading).frame(maxWidth:.infinity,alignment:.center)}
     private func health(_ label:String,_ value:Int,_ icon:String)->some View{VStack(alignment:.leading,spacing:8){Image(systemName:icon).foregroundStyle(VaultlinePalette.accent);Text(String(value)).font(.title.bold());Text(label).font(.caption).foregroundStyle(VaultlinePalette.muted)}.frame(maxWidth:.infinity,alignment:.leading).padding(18).background(VaultlinePalette.panel,in:RoundedRectangle(cornerRadius:14))}
 }
 struct ActivityView:View{let events:[VaultActivity];var body:some View{ScrollView{VStack(alignment:.leading,spacing:10){ForEach(events){e in HStack{Image(systemName:"clock.arrow.circlepath").foregroundStyle(VaultlinePalette.accent);VStack(alignment:.leading){Text(e.action).font(.subheadline.bold());Text(e.detail).font(.caption).foregroundStyle(VaultlinePalette.muted)};Spacer();Text(Date(timeIntervalSince1970:e.date/1000).formatted(date:.abbreviated,time:.shortened)).font(.caption2).foregroundStyle(VaultlinePalette.muted)}};if events.isEmpty{Text("No activity recorded yet.").foregroundStyle(VaultlinePalette.muted)}}.padding(24).frame(maxWidth:760).frame(maxWidth:.infinity,alignment:.center)}}}
